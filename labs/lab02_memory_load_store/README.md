@@ -266,3 +266,86 @@ Preserve these instructions. Include `screenshots/debug_registers.png` and
 Open a PR from `lab02` to `master` in your own fork and send the instructor its
 URL. Merge only after instructor approval, as described in the student workflow.
 Do not commit generated build files.
+
+---
+
+# Student report
+
+- Студентка: Пономарьова Ю. П., група ДК-41
+- GitHub: @pikme-julienka
+- Варіант: 2 (X = 52, Y = 18)
+
+## Guided examples
+
+| Example | Що спостерігала |
+|---|---|
+| 1 `memory_store` | R0 = 0x20000000 (адреса `value`), R1 = 42, у пам'яті `2A 00 00 00` |
+| 2 `memory_load_sizes` | R1 = 0x12345678, R2 = 0x00000078, R3 = 0x00005678; байти в пам'яті `78 56 34 12` |
+| 3 `memory_store_sizes` | після кожного запису: `12 00 00 00`, `12 34 00 00`, `12 34 CD AB`, `78 56 34 12`; R2 = 0xABCD3412 |
+| 4 `memory_addressing` | R1 = 20, R0 = base; R2 = 10, R0 = base + 4; R3 = 30, R0 = base + 8 (0x20000008) |
+| 5 `memory_variables` | R1 = 42, R2 = 15, R3 = 57, слово за адресою `C` = 57 |
+
+У прикладі 2 молодший байт 0x78 лежить за найменшою адресою, тобто
+STM32 зберігає дані в порядку little endian.
+
+## Програма
+
+```asm
+    ldr r0, =A          @ R0 = address of A
+    mov r1, #52         @ R1 = X = 52
+    str r1, [r0]        @ A = 52
+    ldr r0, =B
+    mov r1, #18         @ R1 = Y = 18
+    str r1, [r0]        @ B = 18
+
+    ldr r0, =A
+    ldr r1, [r0]        @ R1 = contents of A = 52
+    ldr r0, =B
+    ldr r2, [r0]        @ R2 = contents of B = 18
+    add r3, r1, r2      @ R3 = 70
+    ldr r0, =C
+    str r3, [r0]        @ C = 70
+```
+
+Операнди для `ADD` читаються з пам'яті, а не беруться з початкових регістрів.
+
+## Прогноз і результат
+
+A + B = 52 + 18 = 70 = 0x46. Кожна змінна займає 4 байти, молодший байт іде першим.
+
+| Object | Address | Expected word | Expected bytes, lowest address first | Observed word |
+|---|---|---|---|---|
+| A | 0x20000000 | 0x00000034 (52) | 34 00 00 00 | 0x00000034 |
+| B | 0x20000004 | 0x00000012 (18) | 12 00 00 00 | 0x00000012 |
+| C | 0x20000008 | 0x00000046 (70) | 46 00 00 00 | 0x00000046 |
+
+Команда `x/12bx &A` показала `34 00 00 00 12 00 00 00 46 00 00 00`.
+
+| Register | Meaning | Expected | Debugger |
+|---|---|---|---|
+| R0 | адреса C | 0x20000008 | 0x20000008 |
+| R1 | A з пам'яті | 52 (0x34) | 0x34 |
+| R2 | B з пам'яті | 18 (0x12) | 0x12 |
+| R3 | A + B | 70 (0x46) | 0x46 |
+
+![Registers](screenshots/debug_registers.png)
+
+![Memory](screenshots/debug_memory.png)
+
+## Відповіді
+
+**Адреса і вміст.** `ldr r0, =A` кладе в R0 адресу змінної (0x20000000),
+а `ldr r1, [r0]` читає те, що лежить за цією адресою (52). Квадратні дужки
+означають звернення до пам'яті.
+
+**Режими адресації.**
+
+- зміщення `[r0, #4]`: адреса = R0 + 4, R0 не змінюється;
+- пост-індексна `[r0], #4`: спочатку читання за адресою R0, потім R0 = R0 + 4;
+- пре-індексна `[r0, #4]!`: спочатку R0 = R0 + 4, потім читання за новою адресою.
+
+## Висновок
+
+Адреси A, B і C ідуть через 4 байти, вміст у пам'яті збігся з прогнозом
+і записаний у порядку little endian. Сума 70, прочитана з пам'яті і записана
+в C, збігається з ручним розрахунком.
