@@ -476,3 +476,109 @@ if needed to make both readable. Identify any optional work separately.
 Open a PR from `lab03` to `master` in your own fork and send the instructor its
 URL. Merge only after instructor approval, following the student workflow.
 Do not commit generated build files.
+
+---
+
+# Student report
+
+- Студентка: Пономарьова Ю. П., група ДК-41
+- GitHub: @pikme-julienka
+- Варіант: 2 (Reverse into a new array)
+
+## Початкові дані і алгоритм
+
+`numbers` = [10, 20, 30, 40, 50] (A..E, слова по 4 байти), `result` = 20 байт,
+зарезервованих через `.space 20` (нулі).
+
+Алгоритм: в R0 кладу адресу `numbers`, в R1 адресу `result`. Далі п'ять разів
+читаю елемент з `numbers`, починаючи з останнього (індекс 4), і записую його
+в `result`, починаючи з першого (індекс 0). Кожне значення лишається у своєму
+регістрі R2..R6, тому їх видно на скриншоті. `numbers` тільки читається,
+тому вихідні дані не псуються.
+
+Очікуваний результат: `numbers` = [10, 20, 30, 40, 50] без змін,
+`result` = [E, D, C, B, A] = [50, 40, 30, 20, 10].
+
+## Програма
+
+```asm
+    ldr r0, =numbers    @ R0 = base of numbers
+    ldr r1, =result     @ R1 = base of result
+
+    ldr r2, [r0, #16]   @ R2 = numbers[4] = 50
+    str r2, [r1, #0]    @ result[0] = 50
+    ldr r3, [r0, #12]   @ R3 = numbers[3] = 40
+    str r3, [r1, #4]    @ result[1] = 40
+    ldr r4, [r0, #8]    @ R4 = numbers[2] = 30
+    str r4, [r1, #8]    @ result[2] = 30
+    ldr r5, [r0, #4]    @ R5 = numbers[1] = 20
+    str r5, [r1, #12]   @ result[3] = 20
+    ldr r6, [r0, #0]    @ R6 = numbers[0] = 10
+    str r6, [r1, #16]   @ result[4] = 10
+```
+
+## Таблиця адрес
+
+Зміщення = індекс × 4, бо обидва масиви складаються зі слів.
+
+| Array / element | Index | Size (bytes) | Offset (bytes) | Actual address | Read / written / unchanged |
+|---|---:|---:|---:|---|---|
+| numbers[0] | 0 | 4 | 0 | 0x20000000 | read |
+| numbers[1] | 1 | 4 | 4 | 0x20000004 | read |
+| numbers[2] | 2 | 4 | 8 | 0x20000008 | read |
+| numbers[3] | 3 | 4 | 12 | 0x2000000C | read |
+| numbers[4] | 4 | 4 | 16 | 0x20000010 | read |
+| result[0] | 0 | 4 | 0 | 0x20000014 | written |
+| result[1] | 1 | 4 | 4 | 0x20000018 | written |
+| result[2] | 2 | 4 | 8 | 0x2000001C | written |
+| result[3] | 3 | 4 | 12 | 0x20000020 | written |
+| result[4] | 4 | 4 | 16 | 0x20000024 | written |
+
+## Результати
+
+| Array | Initial contents | Expected final contents | Observed final contents |
+|---|---|---|---|
+| numbers | 10, 20, 30, 40, 50 | 10, 20, 30, 40, 50 | 10, 20, 30, 40, 50 |
+| result | 0, 0, 0, 0, 0 | 50, 40, 30, 20, 10 | 50, 40, 30, 20, 10 |
+
+Слово result[0] = 50 = 0x00000032 у пам'яті: `32 00 00 00` (little endian).
+
+| Register | Role | Expected value | Debugger value |
+|---|---|---|---|
+| R0 | адреса numbers | 0x20000000 | 0x20000000 |
+| R1 | адреса result | 0x20000014 | 0x20000014 |
+| R2 | numbers[4] | 50 (0x32) | 0x32 |
+| R3 | numbers[3] | 40 (0x28) | 0x28 |
+| R4 | numbers[2] | 30 (0x1E) | 0x1E |
+| R5 | numbers[1] | 20 (0x14) | 0x14 |
+| R6 | numbers[0] | 10 (0x0A) | 0x0A |
+
+![Registers](screenshots/debug_registers.png)
+
+![Memory](screenshots/debug_memory.png)
+
+## Відповіді
+
+- `LDR/STR` працюють з 4 байтами, а масиви оголошені через `.word`, тому розмір
+  доступу збігається з розміром елемента. `LDRB/STRB` взяли б лише молодший байт.
+- Елемент слова займає 4 байти, тому наступний елемент на 4 байти далі.
+  Елемент `.byte` займає 1 байт, тому крок 1.
+- У масиві `.hword` елемент 3 має зміщення 3 × 2 = 6 байт.
+
+## Guided examples
+
+| Example | Що спостерігала |
+|---|---|
+| 1 `array_word_read` | R1 = 30, елемент 2 на зміщенні 8 |
+| 2 `array_word_write` | масив став 10, 20, 30, 42, 50, елемент 3 на зміщенні 12 |
+| 3 `array_byte_read` | R1 = 30, але зміщення 2, бо елемент займає 1 байт, а не 4 |
+| 4 `array_pointer_iteration` | R1 = 10, R0 = base + 4; R2 = 20, R0 = base + 8; R3 = 30, R0 = base + 12 (0x2000000C) |
+
+Однаковий індекс 2 дає зміщення 8 у масиві слів і 2 у масиві байтів, бо
+зміщення рахується в байтах: індекс × розмір елемента.
+
+## Висновок
+
+Обидва масиви в пам'яті збіглися з прогнозом: `numbers` не змінився,
+`result` містить значення у зворотному порядку. Розраховані зміщення
+збіглися з адресами в налагоджувачі.
