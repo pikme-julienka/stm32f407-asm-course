@@ -616,3 +616,123 @@ Address feedback on `lab04` and merge only after `@ant112342` approves the curre
 work, following the student workflow. A push or merge alone does not count as
 lab acceptance. Do not commit `build/` or generated `.o`, `.elf`, `.bin`, or
 `.map` files.
+
+---
+
+# Student report
+
+- Студентка: Пономарьова Ю. П., група ДК-41
+- GitHub: @pikme-julienka
+- Варіант: 2 (Negative sum and positive count)
+
+## Guided examples
+
+| Example | Очікувала | Отримала |
+|---|---|---|
+| 1 `find_unsigned_max` | R1 = 0xF0000000 | R0 = 0, R1 = 0xF0000000, R3 = 99 |
+| 2 `shift_multiply` | 17, 34, 68 | R0 = 17, R1 = 34, R2 = 68 |
+| 3 `sum_signed_bytes` | R3 = 8 | R0 = SIGN_DATA + 9, R1 = 0, R2 = 16, R3 = 8 |
+| 4 `arithmetic_expression` | R0 = 210 | R0 = 210 (0xD2), R1 = 7, R2 = 99 |
+| 5 `find_signed_min` | R3 = -19 | R3 = 0xFFFFFFED (-19) |
+| 6 `division_repeated_subtraction` | частка 6, остача 0 | R0 = 0, R1 = 10, R2 = 6 |
+
+- Від'ємне завантаження: байт `0xF6` через `LDRSB` став 0xFFFFFFF6 (-10).
+- У прикладі 5 для -10 < 13 перехід `BGE` не виконався і мінімум оновився,
+  а для 9 >= -10 перехід виконався і мінімум лишився.
+- `LSL #1` множить на 2: 17 -> 34, ще один зсув дає 68.
+
+## Псевдокод
+
+```text
+negative_sum = 0
+positive_count = 0
+for 9 bytes:
+    value = signed byte
+    if value < 0:  negative_sum += value
+    if value > 0:  positive_count += 1
+    (0 is skipped)
+result = negative_sum + positive_count * 8
+```
+
+## Ручне трасування
+
+| i | Байт | Значення | Дія | negative_sum (R3) | positive_count (R4) |
+|---:|---|---:|---|---:|---:|
+| 0 | 0x0D | 13 | > 0, count + 1 | 0 | 1 |
+| 1 | 0xF6 | -10 | < 0, sum - 10 | -10 | 1 |
+| 2 | 0x00 | 0 | пропуск | -10 | 1 |
+| 3 | 0x0E | 14 | > 0, count + 1 | -10 | 2 |
+| 4 | 0xEE | -18 | < 0, sum - 18 | -28 | 2 |
+| 5 | 0xF7 | -9 | < 0, sum - 9 | -37 | 2 |
+| 6 | 0x0C | 12 | > 0, count + 1 | -37 | 3 |
+| 7 | 0xED | -19 | < 0, sum - 19 | -56 | 3 |
+| 8 | 0x10 | 16 | > 0, count + 1 | -56 | 4 |
+
+Перед фінальним виразом: R3 = -56 (0xFFFFFFC8), R4 = 4.
+
+result = -56 + 4 × 8 = -56 + 32 = -24 = 0xFFFFFFE8.
+
+Масив не змінюється:
+`13, -10, 0, 14, -18, -9, 12, -19, 16` =
+`0D F6 00 0E EE F7 0C ED 10`.
+
+## Програма
+
+```asm
+loop:
+    ldrsb r2, [r0]        @ R2 = current value, sign-extended
+    cmp r2, #0
+    beq next_element      @ zero: skip
+    blt is_negative       @ signed: value < 0
+    add r4, r4, #1        @ positive_count += 1
+    b next_element
+is_negative:
+    add r3, r3, r2        @ negative_sum += value
+next_element:
+    add r0, r0, #1
+    subs r1, r1, #1
+    bne loop
+
+    lsl r5, r4, #3        @ positive_count * 8
+    add r3, r3, r5        @ result
+```
+
+## Результат
+
+| Register | Meaning | Expected value | Debugger value |
+|---|---|---|---|
+| R0 | One byte past the array | values + 9 = 0x20000009 | 0x20000009 |
+| R1 | Remaining count | 0 | 0 |
+| R2 | Last current value | 16 (0x10) | 0x10 |
+| R3 | result | -24 (0xFFFFFFE8) | 0xFFFFFFE8 |
+| R4 | positive_count | 4 | 4 |
+| R5 | positive_count × 8 | 32 (0x20) | 0x20 |
+
+`x/9db &values` після виконання: `13 -10 0 14 -18 -9 12 -19 16`, масив не змінився.
+
+![Registers](screenshots/debug_registers.png)
+
+![Memory](screenshots/debug_memory.png)
+
+## Відповіді
+
+1. `LDRSB` з байта `0xF6` дає 0xFFFFFFF6 (-10), бо копіює знаковий біт у старші
+   біти. `LDRB` дає 0x000000F6 (+246).
+2. `CMP r2, #0` рахує R2 - 0, тому `BLT` означає R2 < 0, а `BEQ` означає R2 = 0.
+   Якби взяти беззнаковий `BLO`, то -10 = 0xFFFFFFF6 вважалося б великим
+   додатним числом і від'ємні значення не потрапили б у суму.
+3. Прапорці для `BEQ` і `BLT` ставить `CMP r2, #0`, для `BNE` в кінці циклу
+   ставить `SUBS r1, r1, #1`.
+4. Елементи масиву займають по 1 байту, тому вказівник збільшується на 1.
+   Читаються зміщення 0..8, цикл виконується 9 разів. Варіант 7 читає перший
+   байт до циклу, тому там 8 ітерацій.
+5. Від'ємні значення додаються зі своїм знаком: -10 - 18 - 9 - 19 = -56.
+   Додатних чисел 4 (13, 14, 12, 16). Нуль ні додатний, ні від'ємний, тому
+   пропускається через `BEQ`. Множення на 8 зроблене зсувом `LSL #3`:
+   4 << 3 = 32. Результат -56 + 32 = -24.
+
+## Висновок
+
+Сума від'ємних -56, кількість додатних 4 і результат -24 (0xFFFFFFE8) збіглися
+з ручним трасуванням. Масив лишився без змін, а R0 після циклу вказує на байт
+одразу за масивом.
