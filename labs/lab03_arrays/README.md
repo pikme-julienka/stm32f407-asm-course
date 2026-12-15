@@ -476,3 +476,65 @@ if needed to make both readable. Identify any optional work separately.
 Open a PR from `lab03` to `master` in your own fork and send the instructor its
 URL. Merge only after instructor approval, following the student workflow.
 Do not commit generated build files.
+
+---
+
+# Student report
+
+Пономарьова Ю. П., група ДК-41, GitHub: @pikme-julienka, варіант 2 (розворот у новий масив).
+
+## Алгоритм
+
+`numbers` = [10, 20, 30, 40, 50], `result` - 5 слів через `.space 20`.
+Читаю `numbers` з кінця і записую в `result` з початку.
+Значення лишаються в R2..R6, `numbers` не змінюється.
+Очікую `result` = [50, 40, 30, 20, 10].
+
+## Адреси
+
+Зміщення = індекс × 4.
+
+| Елемент | Зміщення | Адреса | Дія |
+|---|---:|---|---|
+| numbers[0] | 0 | 0x20000000 | читання |
+| numbers[1] | 4 | 0x20000004 | читання |
+| numbers[2] | 8 | 0x20000008 | читання |
+| numbers[3] | 12 | 0x2000000C | читання |
+| numbers[4] | 16 | 0x20000010 | читання |
+| result[0] | 0 | 0x20000014 | запис |
+| result[1] | 4 | 0x20000018 | запис |
+| result[2] | 8 | 0x2000001C | запис |
+| result[3] | 12 | 0x20000020 | запис |
+| result[4] | 16 | 0x20000024 | запис |
+
+## Результат
+
+| Масив | Було | Очікувала | Отримала |
+|---|---|---|---|
+| numbers | 10, 20, 30, 40, 50 | без змін | 10, 20, 30, 40, 50 |
+| result | 0, 0, 0, 0, 0 | 50, 40, 30, 20, 10 | 50, 40, 30, 20, 10 |
+
+result[0] = 50 у пам'яті: `32 00 00 00`.
+
+Регістри: R0 = 0x20000000 (numbers), R1 = 0x20000014 (result), R2..R6 = 50, 40, 30, 20, 10.
+
+![Регістри](screenshots/debug_registers.png)
+
+![Пам'ять](screenshots/debug_memory.png)
+
+## Відповіді
+
+- Масиви з `.word`, тому `LDR/STR` (4 байти).
+- Слово займає 4 байти, тому крок 4; байт займає 1 байт, тому крок 1.
+- Для `.hword` елемент 3 має зміщення 6.
+
+## Приклади
+
+1. `array_word_read`: R1 = 30.
+2. `array_word_write`: масив 10, 20, 30, 42, 50.
+3. `array_byte_read`: R1 = 30, зміщення 2 замість 8, бо елемент 1 байт.
+4. `array_pointer_iteration`: R1, R2, R3 = 10, 20, 30, R0 росте на 4.
+
+## Висновок
+
+`result` містить масив у зворотному порядку, `numbers` не змінився, адреси збіглися з розрахунком.
