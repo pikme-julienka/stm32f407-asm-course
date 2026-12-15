@@ -616,3 +616,75 @@ Address feedback on `lab04` and merge only after `@ant112342` approves the curre
 work, following the student workflow. A push or merge alone does not count as
 lab acceptance. Do not commit `build/` or generated `.o`, `.elf`, `.bin`, or
 `.map` files.
+
+---
+
+# Student report
+
+Пономарьова Ю. П., група ДК-41, GitHub: @pikme-julienka, варіант 2.
+
+## Приклади
+
+1. `find_unsigned_max`: R1 = 0xF0000000.
+2. `shift_multiply`: 17, 34, 68.
+3. `sum_signed_bytes`: R3 = 8.
+4. `arithmetic_expression`: R0 = 210.
+5. `find_signed_min`: R3 = 0xFFFFFFED (-19).
+6. `division_repeated_subtraction`: частка 6, остача 0.
+
+Байт `0xF6` через `LDRSB` дає 0xFFFFFFF6 (-10). У прикладі 5 для -10 перехід
+`BGE` не виконався (мінімум оновився), для 9 виконався. `LSL #1` множить на 2.
+
+## Алгоритм
+
+```text
+sum = 0, count = 0
+для кожного з 9 байтів:
+    якщо value < 0: sum += value
+    якщо value > 0: count += 1
+result = sum + count * 8
+```
+
+## Трасування
+
+| Байт | Значення | sum | count |
+|---|---:|---:|---:|
+| 0x0D | 13 | 0 | 1 |
+| 0xF6 | -10 | -10 | 1 |
+| 0x00 | 0 | -10 | 1 |
+| 0x0E | 14 | -10 | 2 |
+| 0xEE | -18 | -28 | 2 |
+| 0xF7 | -9 | -37 | 2 |
+| 0x0C | 12 | -37 | 3 |
+| 0xED | -19 | -56 | 3 |
+| 0x10 | 16 | -56 | 4 |
+
+result = -56 + 4 × 8 = -24 = 0xFFFFFFE8.
+
+Масив не змінюється: `0D F6 00 0E EE F7 0C ED 10`.
+
+## Результат
+
+| Регістр | Що це | Очікувала | Налагоджувач |
+|---|---|---|---|
+| R0 | після масиву | 0x20000009 | 0x20000009 |
+| R1 | лічильник | 0 | 0 |
+| R2 | останній елемент | 16 | 0x10 |
+| R3 | result | -24 (0xFFFFFFE8) | 0xFFFFFFE8 |
+| R4 | count | 4 | 4 |
+
+![Регістри](screenshots/debug_registers.png)
+
+![Пам'ять](screenshots/debug_memory.png)
+
+## Відповіді
+
+1. `LDRSB 0xF6` = -10, `LDRB 0xF6` = 246.
+2. `CMP r2, #0` рахує R2 - 0, тому `BLT` - це R2 < 0. Беззнаковий `BLO` вважав би -10 великим числом.
+3. Прапорці для `BEQ/BLT` ставить `CMP`, для `BNE` - `SUBS`.
+4. Елемент 1 байт, тому крок 1; зміщення 0..8, 9 проходів.
+5. Нуль пропускається, множення на 8 - це `LSL #3`.
+
+## Висновок
+
+Сума -56, кількість 4 і результат -24 збіглися з трасуванням, масив не змінився.
