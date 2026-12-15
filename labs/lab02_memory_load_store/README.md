@@ -266,3 +266,44 @@ Preserve these instructions. Include `screenshots/debug_registers.png` and
 Open a PR from `lab02` to `master` in your own fork and send the instructor its
 URL. Merge only after instructor approval, as described in the student workflow.
 Do not commit generated build files.
+
+---
+
+# Student report
+
+Пономарьова Ю. П., група ДК-41, GitHub: @pikme-julienka, варіант 2 (X = 52, Y = 18).
+
+## Приклади
+
+1. `memory_store`: R1 = 42, у пам'яті `2A 00 00 00`.
+2. `memory_load_sizes`: R1 = 0x12345678, R2 = 0x78, R3 = 0x5678, у пам'яті `78 56 34 12`.
+3. `memory_store_sizes`: `12 00 00 00` -> `12 34 00 00` -> `12 34 CD AB` -> `78 56 34 12`.
+4. `memory_addressing`: R1 = 20, R2 = 10, R3 = 30, R0 = база + 8.
+5. `memory_variables`: R3 = 57, C = 57.
+
+## Результат
+
+A + B = 52 + 18 = 70. Молодший байт лежить першим (little endian).
+
+| Змінна | Адреса | Очікувала | Байти | Отримала |
+|---|---|---|---|---|
+| A | 0x20000000 | 52 (0x34) | 34 00 00 00 | 0x34 |
+| B | 0x20000004 | 18 (0x12) | 12 00 00 00 | 0x12 |
+| C | 0x20000008 | 70 (0x46) | 46 00 00 00 | 0x46 |
+
+Регістри: R0 = 0x20000008 (адреса C), R1 = 52, R2 = 18, R3 = 70.
+
+![Регістри](screenshots/debug_registers.png)
+
+![Пам'ять](screenshots/debug_memory.png)
+
+## Відповіді
+
+- `ldr r0, =A` дає адресу змінної, а `ldr r1, [r0]` дає її вміст.
+- `[r0, #4]` - адреса R0 + 4, R0 не змінюється.
+  `[r0], #4` - читання за R0, потім R0 + 4.
+  `[r0, #4]!` - спочатку R0 + 4, потім читання.
+
+## Висновок
+
+Вміст пам'яті і регістрів збігся з прогнозом, сума 70 записана в C.
